@@ -117,7 +117,8 @@ set_up_oidc() {
                 \"disable_pushed_authorization_request\": \"${OIDC_DISABLE_PUSHED_AUTHORIZATION_REQUEST}\",
                 \"skipProxy\": ${OIDC_SKIP_PROXY},
                 \"allow_email_linking\": ${OIDC_ALLOW_EMAIL_LINKING},
-                \"require_email_verified\": ${OIDC_REQUIRE_EMAIL_VERIFIED}
+                \"require_email_verified\": ${OIDC_REQUIRE_EMAIL_VERIFIED},
+                \"update_user_role\": ${OIDC_UPDATE_USER_ROLE}  
             }
         }" > /dev/null
 
