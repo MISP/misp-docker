@@ -84,6 +84,8 @@ EXPOSE 8888
 HEALTHCHECK --interval=2m --timeout=5s --start-period=10s --retries=3 \
     CMD [ "bash", "-c", "</dev/tcp/127.0.0.1/${GUARD_PORT} || exit 1" ]
 
-USER guard
+# Numeric, not "guard": the kubelet can only verify runAsNonRoot against
+# a numeric image USER when the pod spec doesn't pin runAsUser itself.
+USER ${GUARD_UID}
 WORKDIR /srv/misp-guard/src
 ENTRYPOINT [ "/entrypoint.sh" ]
