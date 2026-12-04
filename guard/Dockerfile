@@ -1,5 +1,7 @@
 ARG DOCKER_HUB_PROXY=""
 
+FROM ghcr.io/astral-sh/uv:0.13.12 AS uv
+
 FROM "${DOCKER_HUB_PROXY}python:3.14-slim-trixie" AS python-build
 ENV DEBIAN_FRONTEND=noninteractive
 ARG GUARD_TAG
@@ -35,7 +37,7 @@ EOF
 
 WORKDIR /srv/misp-guard/src
 # install uv
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+COPY --from=uv /uv /uvx /bin/
 # lock requirements and ignore the pinning of tornado
 RUN echo "tornado" > overrides.txt
 RUN uv pip compile requirements.txt --override overrides.txt -o locked.txt
