@@ -16,6 +16,7 @@ stderr_logfile=/dev/stderr
 stderr_logfile_maxbytes=0
 directory=/var/www/MISP
 user=www-data
+environment=HOME="/var/www",USER="www-data"
 
 [program:prio]
 directory=/var/www/MISP
@@ -30,6 +31,7 @@ stderr_logfile=/dev/stderr
 stderr_logfile_maxbytes=0
 directory=/var/www/MISP
 user=www-data
+environment=HOME="/var/www",USER="www-data"
 
 [program:email]
 directory=/var/www/MISP
@@ -44,6 +46,7 @@ stderr_logfile=/dev/stderr
 stderr_logfile_maxbytes=0
 directory=/var/www/MISP
 user=www-data
+environment=HOME="/var/www",USER="www-data"
 
 [program:update]
 directory=/var/www/MISP
@@ -56,6 +59,7 @@ stderr_logfile=/var/www/MISP/app/tmp/logs/misp-workers-errors.log
 stdout_logfile=/var/www/MISP/app/tmp/logs/misp-workers.log
 directory=/var/www/MISP
 user=www-data
+environment=HOME="/var/www",USER="www-data"
 
 [program:cache]
 directory=/var/www/MISP
@@ -69,6 +73,7 @@ stdout_logfile_maxbytes=0
 stderr_logfile=/dev/stderr
 stderr_logfile_maxbytes=0
 user=www-data
+environment=HOME="/var/www",USER="www-data"
 
 [program:scheduler]
 directory=/var/www/MISP
@@ -82,3 +87,4 @@ stdout_logfile_maxbytes=0
 stderr_logfile=/dev/stderr
 stderr_logfile_maxbytes=0
 user=www-data
+environment=HOME="/var/www",USER="www-data"
