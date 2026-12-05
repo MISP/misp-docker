@@ -70,7 +70,7 @@ COPY files/ /
 # OpenShift runs the container under its own arbitrary UID (always
 # paired with primary group 0, regardless of this image's USER).
 RUN groupadd -g "${GUARD_GID}" guard && \
-    useradd -u "${GUARD_UID}" -g "${GUARD_GID}" -m -d /home/guard -s /usr/sbin/nologin guard && \
+    useradd -l -u "${GUARD_UID}" -g "${GUARD_GID}" -m -d /home/guard -s /usr/sbin/nologin guard && \
     usermod -aG 0 guard && \
     mkdir -p /home/guard/.mitmproxy /misp_guard_ca && \
     chown -R guard:0 /srv /home/guard /misp_guard_ca && \
