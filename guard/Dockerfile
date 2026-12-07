@@ -1,6 +1,6 @@
 ARG DOCKER_HUB_PROXY=""
 
-FROM ghcr.io/astral-sh/uv:0.13.12 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.13 AS uv
 
 FROM "${DOCKER_HUB_PROXY}python:3.14-slim-trixie" AS python-build
 ENV DEBIAN_FRONTEND=noninteractive
