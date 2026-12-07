@@ -425,6 +425,11 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
 # define entrypoint
 ENTRYPOINT [ "/entrypoint.sh" ]
 
+# Ensure a writable, group-0-accessible HOME matching entrypoint.sh's
+# nss_wrapper entry (prevents HOME=/ under arbitrary OpenShift UIDs or
+# inaccessible HOME=/root in tools like libpq).
+ENV HOME=/var/www/MISP
+
 # Default runtime identity for Docker/Compose (OpenShift overrides this
 # with its own arbitrary UID regardless of what's declared here).
 USER 33
