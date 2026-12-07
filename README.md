@@ -56,6 +56,8 @@ docker compose version
 1. Copy the `template.env` file to `.env` in the project root.
 2. Customize `.env` according to your requirements (optional but recommended).
 
+Ownership of the bind-mounted host directories (`configs`, `logs`, `files`, `gnupg`) is fixed automatically by a `misp-core-init` service that runs once, as root, before `misp-core` itself starts (`misp-core` runs as a fixed non-root user and can no longer `chown` these itself on first start) - see `init.sh` if you're curious how. No manual step is required.
+
 ### Run
 
 - `docker compose pull` if you want to use pre-built images or `docker compose build` if you want to build your own (see the [Troubleshooting](#troubleshooting) section in case of errors)
@@ -155,8 +157,9 @@ PROXY_PORT=8888
 > [!WARNING]
 > **Important:** You must create the `guard/config.json` file **before** starting the container.
 > If the file does not exist, Docker/Podman will automatically create it as an empty **directory**, which will cause the misp-guard container to fail and continuously restart.
-> 
+>
 > Create it first:
+>
 > ```bash
 > mkdir -p guard
 > touch guard/config.json
@@ -257,7 +260,6 @@ LDAPAUTH_LDAPTLSPROTOCOLMIN=LDAP_OPT_X_TLS_PROTOCOL_TLS1_2
 
 STARTTLS is set to false as it's meant to upgrade an unencrypted connection (LDAP) to a secure one if possible automatically (LDAPS).
 As we use LDAPS (hardcoded) or no connection at all, this isn't desired.
-
 
 #### OIDC Authentication
 
@@ -393,6 +395,8 @@ This improves security and scalability of the front-facing NGINX server but lead
 **Permissions:** `misp-nginx` runs as a non-root user (uid/gid `101`) and mounts `./ssl` read-only, so `cert.pem` and `key.pem` must be readable by that user. If `key.pem` is owned by `root` with mode `600`, HTTPS will not work. Grant read access with `chgrp 101 ssl/key.pem && chmod 640 ssl/key.pem` or, since gid `101` may already belong to an unrelated group on the host (e.g. `ssh_keys` on RHEL), with an ACL: `setfacl -m u:101:r ssl/key.pem`.
 
 **Certificates:** SSL is disabled if certificates are missing, but you can generate self-signed certificates with the following command: `mkdir -p ./ssl/ && openssl req -x509 -subj '/CN=localhost' -nodes -newkey rsa:4096 -keyout ssl/key.pem -out ssl/cert.pem -days 365 -addext "subjectAltName = DNS:localhost, IP:127.0.0.1, IP:::1"`
+
+`./ssl` is mounted read-only into `misp-nginx`, which runs as a fixed non-root user, so `key.pem`/`cert.pem` must be readable by that user - the default permissions from the command above already satisfy this. If supplying your own certificate instead, avoid restricting its permissions below world- or group-readable (e.g. a `chmod 600` private key will not be readable by the container and nginx will fail to start with TLS enabled).
 
 **GPG key delivery:** `gpg.asc` is now served via `misp-nginx`, which proxies the request through to `misp-core` (PHP-FPM) rather than serving a static file from the webroot path.
 
@@ -791,3 +795,51 @@ RUN bash <<-'EOF'
 to ensure variables are expanded as expected. For reference, this problem first occurred after successfully building an image but getting a `/usr/local/bin/supervisord: No such file or directory` error after starting the container. See [265](https://github.com/MISP/misp-docker/issues/265) and [273](https://github.com/MISP/misp-docker/pull/273) for more details.
 
 By following these steps, you can efficiently troubleshoot and resolve build issues. If problems persist, include your build log and environment details when opening an issue for assistance.
+
+## Running Linters and Security Checks Locally
+
+To catch Dockerfile linting issues and configuration security misconfigurations before committing or opening a pull request, you can run the same linters configured in the CI workflow locally using Docker, Podman, or standalone CLI binaries.
+
+### Hadolint (Dockerfile Linter)
+
+Hadolint inspects Dockerfiles against best practices and the configuration defined in `.hadolint.yaml`.
+
+Using Docker:
+
+```bash
+docker run --rm -v "$(pwd):/work" -w /work ghcr.io/hadolint/hadolint hadolint --failure-threshold warning -c .hadolint.yaml core/Dockerfile modules/Dockerfile guard/Dockerfile nginx/Dockerfile
+```
+
+Using Podman:
+
+```bash
+podman run --rm -v "$(pwd):/work:Z" -w /work ghcr.io/hadolint/hadolint hadolint --failure-threshold warning -c .hadolint.yaml core/Dockerfile modules/Dockerfile guard/Dockerfile nginx/Dockerfile
+```
+
+Or using locally installed `hadolint`:
+
+```bash
+hadolint --failure-threshold warning -c .hadolint.yaml core/Dockerfile modules/Dockerfile guard/Dockerfile nginx/Dockerfile
+```
+
+### Trivy (Security Scanner)
+
+Trivy scans the repository filesystem for misconfigurations, secrets, and vulnerabilities using `.trivy.yaml`.
+
+Using Docker:
+
+```bash
+docker run --rm -v "$(pwd):/work" -w /work aquasecurity/trivy:latest fs --config .trivy.yaml .
+```
+
+Using Podman:
+
+```bash
+podman run --rm -v "$(pwd):/work:Z" -w /work aquasecurity/trivy:latest fs --config .trivy.yaml .
+```
+
+Or using locally installed `trivy`:
+
+```bash
+trivy fs --config .trivy.yaml .
+```

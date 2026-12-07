@@ -1,5 +1,8 @@
 ARG DOCKER_HUB_PROXY=""
 
+FROM "${DOCKER_HUB_PROXY}composer:2.11.3" AS composer
+FROM ghcr.io/php/pie:1.6.1-bin AS pie
+
 # --- php-base
 FROM "${DOCKER_HUB_PROXY}python:3.14-slim-trixie" AS php-base
 
@@ -25,13 +28,13 @@ RUN <<-EOF
         tini \
         gettext \
         procps \
-        sudo \
         openssl \
         gpg \
         gpg-agent \
         mariadb-client \
         rsync \
         rsyslog \
+        libnss-wrapper \
         php${PHP_PACKAGE_VERSION} \
         php${PHP_PACKAGE_VERSION}-apcu \
         php${PHP_PACKAGE_VERSION}-curl \
@@ -49,8 +52,8 @@ RUN <<-EOF
         libldap-common \
         librdkafka1 \
         libbrotli1 \
-        libsimdjson25 \
         libzstd1 \
+        libsimdjson25 \
         ssdeep \
         stunnel4 \
         libfuzzy2 \
@@ -76,10 +79,15 @@ RUN curl -o /tmp/composer.json https://raw.githubusercontent.com/MISP/MISP/${COR
     sed -i 's/authentication",/authentication"/' /tmp/composer.json
 
 # inject composer binary
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+COPY --from=composer /usr/bin/composer /usr/bin/composer
 
 # install dependencies
-RUN <<-EOF
+RUN --mount=type=secret,id=github_token <<-EOF
+    set -e
+    if [ -s /run/secrets/github_token ]; then
+        GITHUB_TOKEN=$(cat /run/secrets/github_token)
+        export COMPOSER_AUTH="{\"github-oauth\":{\"github.com\":\"${GITHUB_TOKEN}\"}}"
+    fi
     composer config --no-interaction allow-plugins.composer/installers true
     composer install
     composer require --with-all-dependencies --no-interaction \
@@ -121,22 +129,49 @@ RUN update-alternatives --set php /usr/bin/php${PHP_PACKAGE_VERSION} && \
     update-alternatives --set php-config /usr/bin/php-config${PHP_PACKAGE_VERSION} && \
     update-alternatives --set phpize /usr/bin/phpize${PHP_PACKAGE_VERSION}
 
-RUN --mount=type=bind,from=ghcr.io/php/pie:bin,source=/pie,target=/usr/local/bin/pie <<-EOF
+WORKDIR /tmp
+RUN --mount=type=bind,from=ghcr.io/php/pie:bin,source=/pie,target=/usr/local/bin/pie \
+    --mount=type=secret,id=github_token <<-EOF
+    set -e
+    if [ -s /run/secrets/github_token ]; then
+        GITHUB_TOKEN=$(cat /run/secrets/github_token)
+        export COMPOSER_AUTH="{\"github-oauth\":{\"github.com\":\"${GITHUB_TOKEN}\"}}"
+        AUTH_HEADER=$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 | tr -d '\n')
+        export GIT_CONFIG_COUNT=1
+        export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+        export GIT_CONFIG_VALUE_0="Authorization: Basic ${AUTH_HEADER}"
+    fi
     cp "/usr/lib/$(gcc -dumpmachine)"/libfuzzy.* /usr/lib
     pie install --no-cache \
         rdkafka/rdkafka \
         kjdev/zstd \
-        kjdev/brotli \
-        awesome/simdjson_plus
+        kjdev/brotli
     git clone --recursive --depth=1 https://github.com/JakubOnderka/pecl-text-ssdeep.git /tmp/pecl-text-ssdeep
-    cd /tmp/pecl-text-ssdeep && phpize && ./configure && make && make install
-    tar -czf /pecl_libs.tar.gz \
-        /usr/lib/php/${PHP_API_VERSION}/ssdeep.so \
-        /usr/lib/php/${PHP_API_VERSION}/rdkafka.so \
-        /usr/lib/php/${PHP_API_VERSION}/brotli.so \
-        /usr/lib/php/${PHP_API_VERSION}/simdjson_plus.so \
-        /usr/lib/php/${PHP_API_VERSION}/zstd.so
+    git clone --recursive --depth=1 https://github.com/JakubOnderka/simdjson_php.git /tmp/simdjson_php
 EOF
+
+WORKDIR /tmp/pecl-text-ssdeep
+RUN phpize && ./configure && make && make install
+
+# TODO: re-enable simdjson when safe
+# RUN 
+# WORKDIR /tmp/simdjson_php
+# RUN phpize && ./configure && make && make install
+
+WORKDIR /tmp
+RUN tar -czf /pecl_libs.tar.gz \
+    /usr/lib/php/${PHP_API_VERSION}/ssdeep.so \
+    /usr/lib/php/${PHP_API_VERSION}/rdkafka.so \
+    /usr/lib/php/${PHP_API_VERSION}/brotli.so \
+    /usr/lib/php/${PHP_API_VERSION}/zstd.so
+# TODO: re-enable simdjson when safe
+# RUN tar -czf /pecl_libs.tar.gz \
+#     /usr/lib/php/${PHP_API_VERSION}/ssdeep.so \
+#     /usr/lib/php/${PHP_API_VERSION}/rdkafka.so \
+#     /usr/lib/php/${PHP_API_VERSION}/brotli.so \
+#     /usr/lib/php/${PHP_API_VERSION}/simdjson.so \
+#     /usr/lib/php/${PHP_API_VERSION}/zstd.so
+
 
 # --- python-build
 FROM php-base AS python-build
@@ -152,13 +187,34 @@ RUN apt-get install -y --no-install-recommends \
     && apt-get autoremove -y && apt-get clean -y && rm -rf /var/lib/apt/lists/*
 
 # Download MISP using git in the /var/www/ directory. Remove unnecessary items.
-RUN <<-EOF
-    if [ ! -z "${CORE_COMMIT}" ]; then
-        git clone https://github.com/MISP/MISP.git /var/www/MISP && cd /var/www/MISP && git checkout "${CORE_COMMIT}"
-    else
-        git clone --branch "${CORE_TAG}" --depth 1 https://github.com/MISP/MISP.git /var/www/MISP
+WORKDIR /var/www/MISP
+
+RUN --mount=type=secret,id=github_token <<-EOF
+    set -e
+    if [ -s /run/secrets/github_token ]; then
+        GITHUB_TOKEN=$(cat /run/secrets/github_token)
+        AUTH_HEADER=$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 | tr -d '\n')
+        export GIT_CONFIG_COUNT=1
+        export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+        export GIT_CONFIG_VALUE_0="Authorization: Basic ${AUTH_HEADER}"
     fi
-    cd /var/www/MISP || exit; git submodule update --init --recursive --depth 1 .
+    if [ -n "${CORE_COMMIT}" ]; then
+        git clone https://github.com/MISP/MISP.git . && git checkout "${CORE_COMMIT}"
+    else
+        git clone --branch "${CORE_TAG}" --depth 1 https://github.com/MISP/MISP.git .
+    fi
+    git submodule update --init --recursive --depth 1 .
+
+    # v2.5.47 ships two workflow modules declaring the same $id
+    # ("send-report-to-cti-info-extractor"), which makes Workflow's module
+    # scanner throw WorkflowDuplicatedModuleIDException on every load
+    # (surfaces as a 500 on /servers/serverSettings). Fixed upstream in
+    # MISP/MISP@1072b37f ("Rework the CTIInfoExtractor workflow action into
+    # Summarise report with AI"), which superseded this exact file with
+    # Module_ai_summarize_report.php - that commit landed after this tag was
+    # cut, so remove the stale duplicate ourselves until a later CORE_TAG
+    # picks up the real fix.
+    rm -f /var/www/MISP/app/Model/WorkflowModules/action/Module_send_report_to_CTIInfoExtractor.php
 EOF
 
 ARG PYPI_SETUPTOOLS_VERSION
@@ -191,13 +247,13 @@ RUN <<-EOF
     for mod in "$@"; do
         mod_version_var=$(echo "PYPI_${mod}_VERSION" | tr '[:lower:]' '[:upper:]' | tr '-' '_')
         mod_version=$(eval "echo \"\$$mod_version_var\"")
-        grep -q ${mod} /var/www/MISP/requirements.txt
+        grep -q "${mod}" /var/www/MISP/requirements.txt
         exists=$?
         if [ "${exists}" -eq "1" ]; then
             echo "Adding missing module ${mod} with version '${mod_version}'"
-            echo ${mod}${mod_version} >> /var/www/MISP/requirements.txt
+            echo "${mod}${mod_version}" >> /var/www/MISP/requirements.txt
         else
-            if [ "$(echo ${mod_version} | wc -m)" -gt 1 ]; then
+            if [ -n "${mod_version}" ]; then
                 echo "Overwriting existing module ${mod}, version '${mod_version}'"
                 sed -i "/${mod}/s/.*/${mod}${mod_version}/" /var/www/MISP/requirements.txt
             else
@@ -243,11 +299,22 @@ ARG PHP_PACKAGE_VERSION
 
 ENV PATH="/var/www/MISP/app/Console:${PATH}"
 
-# Remove some defaults (kernel logging) and fix alternatives
-RUN sed -i '/imklog/s/^/#/' /etc/rsyslog.conf
-RUN update-alternatives --set php /usr/bin/php${PHP_PACKAGE_VERSION}
-RUN ln -sf /usr/sbin/php-fpm${PHP_PACKAGE_VERSION} /usr/local/sbin/php-fpm
-RUN apt-get autoremove -y && apt-get clean -y && rm -rf /var/lib/apt/lists/*
+# Remove some defaults (kernel logging, local syslog socket) and fix
+# alternatives. imuxsock binds /dev/log, which needs root/a writable /dev
+# - not available to us anymore (and not baked-in-image fixable, since
+# /dev is runtime-mounted). Nothing in this container relies on local
+# syslog delivery, so rsyslogd just idles harmlessly without it.
+RUN sed -i -e '/imklog/s/^/#/' -e '/imuxsock/s/^/#/' /etc/rsyslog.conf && \
+    update-alternatives --set php /usr/bin/php${PHP_PACKAGE_VERSION} && \
+    ln -sf /usr/sbin/php-fpm${PHP_PACKAGE_VERSION} /usr/local/sbin/php-fpm && \
+    apt-get autoremove -y && apt-get clean -y && rm -rf /var/lib/apt/lists/*
+
+# www-data (uid 33) is the default runtime identity for Docker/Compose.
+# Also make it a member of group 0 so it behaves the same way an
+# OpenShift-assigned arbitrary UID would (arbitrary UIDs always carry
+# primary group 0) - this keeps the default case and the arbitrary-UID
+# case relying on the exact same on-disk permissions.
+RUN usermod -aG 0 www-data
 
 # Install python modules.
 #
@@ -276,7 +343,9 @@ COPY --from=composer-build --chown=www-data:www-data --chmod=0550 /tmp/Vendor /v
 
 # Gather these in one layer, only act on actual directories under /etc/php/
 RUN <<-EOF
-    set -- "ssdeep" "rdkafka" "brotli" "simdjson_plus" "zstd"
+    set -- "ssdeep" "rdkafka" "brotli" "zstd"
+    # TODO: re-enable simdjson when safe
+    # set -- "ssdeep" "rdkafka" "brotli" "simdjson" "zstd"
     for mod in "$@"; do
         for dir in /etc/php/*/; do
             echo "extension=${mod}.so" > "${dir}mods-available/${mod}.ini"
@@ -292,23 +361,73 @@ EOF
 #   1) User and group aligned in terms of permissions
 #   2) Files executable and read only, because of some rogue scripts like 'cake'
 #   3) Directories writable, because sometimes MISP add new files
+#
+# Everything is also group-owned by 0 with group perms mirroring owner
+# perms (already true: 0550 files/0770 dirs have group == owner bits) and
+# setgid on directories, so it keeps working when OpenShift runs the
+# container under an arbitrary UID (always paired with primary group 0).
 
 RUN <<-EOF
     cp -R /var/www/MISP/app/files /var/www/MISP/app/files.dist
     cp -R /var/www/MISP/app/Config /var/www/MISP/app/Config.dist
     echo "${CORE_COMMIT:-${CORE_TAG}}" > /var/www/MISP/app/files/VERSION
-    find /var/www/MISP \( ! -user www-data -or ! -group www-data \) -exec chown www-data:www-data '{}' +;
+    find /var/www/MISP \( ! -user www-data -or ! -group 0 \) -exec chown www-data:0 '{}' +;
     find /var/www/MISP -not -perm 550 -type f -exec chmod 0550 '{}' +;
-    find /var/www/MISP -not -perm 770 -type d -exec chmod 0770 '{}' +;
+    find /var/www/MISP -not -perm 2770 -type d -exec chmod 2770 '{}' +;
     # Diagnostics wants this file to be present and writable even if we do not use git in docker land
-    touch /var/www/MISP/.git/ORIG_HEAD && chmod 0600 /var/www/MISP/.git/ORIG_HEAD && chown www-data:www-data /var/www/MISP/.git/ORIG_HEAD
+    touch /var/www/MISP/.git/ORIG_HEAD && chmod 0600 /var/www/MISP/.git/ORIG_HEAD && chown www-data:0 /var/www/MISP/.git/ORIG_HEAD
+EOF
+
+# Same treatment for every other system path the entrypoint chain writes
+# to at runtime (php-fpm, supervisord, rsyslog) - none of this can be
+# chown'd at container startup anymore since we never run as root, so it
+# all has to be correct at build time. /var/log covers rsyslog's default
+# targets (syslog, auth.log, ...) too. nginx no longer lives in this
+# image (see nginx/Dockerfile), which already runs on the
+# arbitrary-UID-ready nginx-unprivileged base image.
+RUN <<-EOF
+    mkdir -p /run/php /var/log/supervisor
+    chown -R www-data:0 /run/php /var/log /var/log/supervisor /etc/php/*/fpm /etc/php/*/cli
+    chmod -R g=u /run/php /var/log /var/log/supervisor /etc/php/*/fpm /etc/php/*/cli
+    find /run/php /var/log /var/log/supervisor /etc/php/*/fpm /etc/php/*/cli -type d -exec chmod g+s '{}' +
 EOF
 
 # Copy all our image specific files to appropriate locations
 COPY files/ /
 
+# files/ was copied in as root:root, overwriting the ownership/group we
+# set above on /var/log itself (php-fpm's global error_log is a file
+# created directly under it at startup - "COPY files/var/log/supervisor/
+# .keep" touches /var/log, not just its supervisor subdir), on
+# /etc/supervisor (supervisor confs) and on /etc/php/*/fpm
+# (zz-openshift-env.conf's parent dirs, pool.d and fpm itself) for the
+# pieces it touches - redo it.
+RUN <<-EOF
+    chown -R www-data:0 /var/log /etc/supervisor /etc/php/*/fpm /etc/php/*/cli
+    chmod -R g=u /var/log /etc/supervisor /etc/php/*/fpm /etc/php/*/cli
+    find /var/log /etc/supervisor /etc/php/*/fpm /etc/php/*/cli -type d -exec chmod g+s '{}' +
+    # unix_http_server's "file" and supervisord's "pidfile" are the
+    # socket/pidfile paths themselves; supervisorctl's "serverurl"
+    # (used by configure_misp.sh to start the worker programs) must
+    # point at the same relocated socket or it silently fails to
+    # connect and the (autostart=false) workers never start.
+    sed -i -E 's#^(file|pidfile)=/var/run/#\1=/tmp/#' /etc/supervisor/supervisord.conf
+    sed -i -E 's#^(serverurl=unix://)/var/run/#\1/tmp/#' /etc/supervisor/supervisord.conf
+EOF
+
+# expose fastcgi port
+EXPOSE 9002
+
+# health check via fastcgi port
+HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
+    CMD [ "bash", "-c", "echo > /dev/tcp/127.0.0.1/9002 || exit 1" ]
+
 # define entrypoint
 ENTRYPOINT [ "/entrypoint.sh" ]
+
+# Default runtime identity for Docker/Compose (OpenShift overrides this
+# with its own arbitrary UID regardless of what's declared here).
+USER 33
 
 # Change Workdirectory
 WORKDIR /var/www/MISP

@@ -40,9 +40,13 @@ jobs:
 
       - name: Build
         uses: docker/bake-action@v7
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           source: .
           push: false
           provenance: false
           files: docker-bake.hcl, env.hcl
           targets: ${{ matrix.target }}
+          set: |
+            *.secret+=id=github_token,env=GITHUB_TOKEN
