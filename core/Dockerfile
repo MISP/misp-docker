@@ -1,5 +1,8 @@
 ARG DOCKER_HUB_PROXY=""
 
+FROM "${DOCKER_HUB_PROXY}composer:2.11.3" AS composer
+FROM ghcr.io/php/pie:1.6.1-bin AS pie
+
 # --- php-base
 FROM "${DOCKER_HUB_PROXY}python:3.14-slim-trixie" AS php-base
 
@@ -76,7 +79,7 @@ RUN curl -o /tmp/composer.json https://raw.githubusercontent.com/MISP/MISP/${COR
     sed -i 's/authentication",/authentication"/' /tmp/composer.json
 
 # inject composer binary
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+COPY --from=composer /usr/bin/composer /usr/bin/composer
 
 # install dependencies
 RUN --mount=type=secret,id=github_token <<-EOF
