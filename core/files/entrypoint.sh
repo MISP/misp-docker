@@ -1,4 +1,4 @@
-successfully downloaded text file (SHA: 0e7d917e088596b3c52b47ed6f6a4ef7bcbb3962)#!/bin/bash
+#!/bin/bash
 
 # export env variables again so they are not mandatory in docker-compose.yml in a backward compatible manner
 export NUM_WORKERS_DEFAULT=${NUM_WORKERS_DEFAULT:-${WORKERS:-5}}
