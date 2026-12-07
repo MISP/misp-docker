@@ -50,6 +50,7 @@ RUN <<-EOF
         librdkafka1 \
         libbrotli1 \
         libzstd1 \
+        libsimdjson25 \
         ssdeep \
         stunnel4 \
         libfuzzy2 \
@@ -115,6 +116,7 @@ RUN <<-EOF
         libbrotli-dev \
         libfuzzy-dev \
         librdkafka-dev \
+        libsimdjson-dev \
         libzstd-dev
     apt-get autoremove -y && apt-get clean -y && rm -rf /var/lib/apt/lists/*
 EOF
@@ -124,7 +126,7 @@ RUN update-alternatives --set php /usr/bin/php${PHP_PACKAGE_VERSION} && \
     update-alternatives --set php-config /usr/bin/php-config${PHP_PACKAGE_VERSION} && \
     update-alternatives --set phpize /usr/bin/phpize${PHP_PACKAGE_VERSION}
 
-WORKDIR /tmp/pecl-text-ssdeep
+WORKDIR /tmp
 RUN --mount=type=bind,from=ghcr.io/php/pie:bin,source=/pie,target=/usr/local/bin/pie \
     --mount=type=secret,id=github_token <<-EOF
     set -e
@@ -141,14 +143,32 @@ RUN --mount=type=bind,from=ghcr.io/php/pie:bin,source=/pie,target=/usr/local/bin
         rdkafka/rdkafka \
         kjdev/zstd \
         kjdev/brotli
-    git clone --recursive --depth=1 https://github.com/JakubOnderka/pecl-text-ssdeep.git .
-    phpize && ./configure && make && make install
-    tar -czf /pecl_libs.tar.gz \
-        /usr/lib/php/${PHP_API_VERSION}/ssdeep.so \
-        /usr/lib/php/${PHP_API_VERSION}/rdkafka.so \
-        /usr/lib/php/${PHP_API_VERSION}/brotli.so \
-        /usr/lib/php/${PHP_API_VERSION}/zstd.so
+    git clone --recursive --depth=1 https://github.com/JakubOnderka/pecl-text-ssdeep.git /tmp/pecl-text-ssdeep
+    git clone --recursive --depth=1 https://github.com/JakubOnderka/simdjson_php.git /tmp/simdjson_php
 EOF
+
+WORKDIR /tmp/pecl-text-ssdeep
+RUN phpize && ./configure && make && make install
+
+# TODO: re-enable simdjson when safe
+# RUN 
+# WORKDIR /tmp/simdjson_php
+# RUN phpize && ./configure && make && make install
+
+WORKDIR /tmp
+RUN tar -czf /pecl_libs.tar.gz \
+    /usr/lib/php/${PHP_API_VERSION}/ssdeep.so \
+    /usr/lib/php/${PHP_API_VERSION}/rdkafka.so \
+    /usr/lib/php/${PHP_API_VERSION}/brotli.so \
+    /usr/lib/php/${PHP_API_VERSION}/zstd.so
+# TODO: re-enable simdjson when safe
+# RUN tar -czf /pecl_libs.tar.gz \
+#     /usr/lib/php/${PHP_API_VERSION}/ssdeep.so \
+#     /usr/lib/php/${PHP_API_VERSION}/rdkafka.so \
+#     /usr/lib/php/${PHP_API_VERSION}/brotli.so \
+#     /usr/lib/php/${PHP_API_VERSION}/simdjson.so \
+#     /usr/lib/php/${PHP_API_VERSION}/zstd.so
+
 
 # --- python-build
 FROM php-base AS python-build
@@ -299,6 +319,8 @@ COPY --from=composer-build --chown=www-data:www-data --chmod=0550 /tmp/Vendor /v
 # Gather these in one layer, only act on actual directories under /etc/php/
 RUN <<-EOF
     set -- "ssdeep" "rdkafka" "brotli" "zstd"
+    # TODO: re-enable simdjson when safe
+    # set -- "ssdeep" "rdkafka" "brotli" "simdjson" "zstd"
     for mod in "$@"; do
         for dir in /etc/php/*/; do
             echo "extension=${mod}.so" > "${dir}mods-available/${mod}.ini"
