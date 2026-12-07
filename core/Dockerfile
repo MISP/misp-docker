@@ -49,7 +49,6 @@ RUN <<-EOF
         libldap-common \
         librdkafka1 \
         libbrotli1 \
-        libsimdjson25 \
         libzstd1 \
         ssdeep \
         stunnel4 \
@@ -116,7 +115,6 @@ RUN <<-EOF
         libbrotli-dev \
         libfuzzy-dev \
         librdkafka-dev \
-        libsimdjson-dev \
         libzstd-dev
     apt-get autoremove -y && apt-get clean -y && rm -rf /var/lib/apt/lists/*
 EOF
@@ -142,15 +140,13 @@ RUN --mount=type=bind,from=ghcr.io/php/pie:bin,source=/pie,target=/usr/local/bin
     pie install --no-cache \
         rdkafka/rdkafka \
         kjdev/zstd \
-        kjdev/brotli \
-        awesome/simdjson_plus
+        kjdev/brotli
     git clone --recursive --depth=1 https://github.com/JakubOnderka/pecl-text-ssdeep.git .
     phpize && ./configure && make && make install
     tar -czf /pecl_libs.tar.gz \
         /usr/lib/php/${PHP_API_VERSION}/ssdeep.so \
         /usr/lib/php/${PHP_API_VERSION}/rdkafka.so \
         /usr/lib/php/${PHP_API_VERSION}/brotli.so \
-        /usr/lib/php/${PHP_API_VERSION}/simdjson_plus.so \
         /usr/lib/php/${PHP_API_VERSION}/zstd.so
 EOF
 
@@ -302,7 +298,7 @@ COPY --from=composer-build --chown=www-data:www-data --chmod=0550 /tmp/Vendor /v
 
 # Gather these in one layer, only act on actual directories under /etc/php/
 RUN <<-EOF
-    set -- "ssdeep" "rdkafka" "brotli" "simdjson_plus" "zstd"
+    set -- "ssdeep" "rdkafka" "brotli" "zstd"
     for mod in "$@"; do
         for dir in /etc/php/*/; do
             echo "extension=${mod}.so" > "${dir}mods-available/${mod}.ini"
