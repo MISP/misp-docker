@@ -820,22 +820,22 @@ hadolint --failure-threshold warning -c .hadolint.yaml core/Dockerfile modules/D
 
 ### Trivy (Security Scanner)
 
-Trivy scans the repository filesystem for misconfigurations, secrets, and vulnerabilities using `trivy.yaml`.
+Trivy scans the repository filesystem for misconfigurations, secrets, and vulnerabilities using `.trivy.yaml`.
 
 Using Docker:
 
 ```bash
-docker run --rm -v "$(pwd):/work" -w /work aquasecurity/trivy:latest fs --config trivy.yaml .
+docker run --rm -v "$(pwd):/work" -w /work aquasecurity/trivy:latest fs --config .trivy.yaml .
 ```
 
 Using Podman:
 
 ```bash
-podman run --rm -v "$(pwd):/work:Z" -w /work aquasecurity/trivy:latest fs --config trivy.yaml .
+podman run --rm -v "$(pwd):/work:Z" -w /work aquasecurity/trivy:latest fs --config .trivy.yaml .
 ```
 
 Or using locally installed `trivy`:
 
 ```bash
-trivy fs --config trivy.yaml .
+trivy fs --config .trivy.yaml .
 ```

@@ -36,5 +36,5 @@ jobs:
           scan-type: "fs"
           scan-ref: "."
           scanners: "misconfig,secret"
-          trivy-config: "trivy.yaml"
+          trivy-config: ".trivy.yaml"
           exit-code: "1"
