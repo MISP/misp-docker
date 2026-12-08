@@ -82,12 +82,16 @@ change_php_vars() {
         # Appends prefix=<value> to the session.save_path query string so sessions can be
         # isolated when Redis is shared with other applications.
         if [[ -n "$PHP_REDIS_SESSION_PREFIX" ]]; then
+            # NOTE: '&' must be escaped in the sed replacement (an unescaped '&' expands to the
+            # whole match, duplicating session.save_path when it already has '?auth=...').
+            # The prefix value is escaped as well so '\', '&' and the '|' delimiter are literal.
             if grep -qE "session.save_path = '[^']*\\?" "$FILE"; then
-                SESSION_PATH_SEP='&'
+                SESSION_PATH_SEP='\&'
             else
                 SESSION_PATH_SEP='?'
             fi
-            sed -i "s|\(session.save_path = '[^']*\)'|\1${SESSION_PATH_SEP}prefix=${PHP_REDIS_SESSION_PREFIX}'|" "$FILE"
+            ESCAPED_SESSION_PREFIX=$(printf '%s\n' "$PHP_REDIS_SESSION_PREFIX" | sed -e 's/[\\&|]/\\&/g')
+            sed -i "s|\(session.save_path = '[^']*\)'|\1${SESSION_PATH_SEP}prefix=${ESCAPED_SESSION_PREFIX}'|" "$FILE"
             echo "Configure PHP | Setting session key prefix 'prefix=${PHP_REDIS_SESSION_PREFIX}'"
         fi
         sed -i "s/session.sid_length = .*/session.sid_length = 64/" "$FILE"
