@@ -74,9 +74,7 @@ ARG CORE_TAG
 ARG CORE_COMMIT
 
 # prepare composer.json
-RUN curl -o /tmp/composer.json https://raw.githubusercontent.com/MISP/MISP/${CORE_COMMIT:-${CORE_TAG}}/app/composer.json && \
-    sed -i '/cake-resque/d' /tmp/composer.json && \
-    sed -i 's/authentication",/authentication"/' /tmp/composer.json
+RUN curl -o /tmp/composer.json https://raw.githubusercontent.com/MISP/MISP/${CORE_COMMIT:-${CORE_TAG}}/app/composer.json
 
 # inject composer binary
 COPY --from=composer /usr/bin/composer /usr/bin/composer
@@ -265,9 +263,9 @@ RUN <<-EOF
     pip wheel --no-cache-dir -w /wheels/ -r /var/www/MISP/requirements.txt
 
     # Remove files we do not care for
-    find /var/www/MISP/INSTALL/* ! -name 'MYSQL.sql' -type f -exec rm {} +
-    find /var/www/MISP/INSTALL/* ! -name 'MYSQL.sql' -type d -exec rm -r {} +
-    find /var/www/MISP/INSTALL/* ! -name 'MYSQL.sql' -type l -exec rm {} +
+    find /var/www/MISP/INSTALL/* ! -name 'MYSQL.sql' ! -name 'MARIADB.sql' -type f -exec rm {} +
+    find /var/www/MISP/INSTALL/* ! -name 'MYSQL.sql' ! -name 'MARIADB.sql' -type d -exec rm -r {} +
+    find /var/www/MISP/INSTALL/* ! -name 'MYSQL.sql' ! -name 'MARIADB.sql' -type l -exec rm {} +
     # Remove most files in .git - we do not use git functionality in docker
     find /var/www/MISP/.git/* ! -name HEAD -exec rm -rf {} +
     # Remove libraries submodules
