@@ -296,6 +296,7 @@ OIDC_DISABLE_PUSHED_AUTHORIZATION_REQUEST=false
 OIDC_SKIP_PROXY=true
 OIDC_ALLOW_EMAIL_LINKING=false
 OIDC_REQUIRE_EMAIL_VERIFIED=true
+OIDC_UPDATE_USER_ROLE=true
 ```
 
 Valid options for `OIDC_AUTH_METHOD` are:
@@ -829,13 +830,13 @@ Trivy scans the repository filesystem for misconfigurations, secrets, and vulner
 Using Docker:
 
 ```bash
-docker run --rm -v "$(pwd):/work" -w /work aquasecurity/trivy:latest fs --config .trivy.yaml .
+docker run --rm -v "$(pwd):/work" -w /work aquasec/trivy:latest fs --config .trivy.yaml .
 ```
 
 Using Podman:
 
 ```bash
-podman run --rm -v "$(pwd):/work:Z" -w /work aquasecurity/trivy:latest fs --config .trivy.yaml .
+podman run --rm -v "$(pwd):/work:Z" -w /work aquasec/trivy:latest fs --config .trivy.yaml .
 ```
 
 Or using locally installed `trivy`:
