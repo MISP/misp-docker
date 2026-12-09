@@ -44,6 +44,7 @@ RUN --mount=type=secret,id=github_token <<-EOF
 EOF
 
 RUN pip install --no-cache-dir poetry poetry-plugin-bundle poetry-plugin-export && \
+    poetry update --lock && \
     poetry export -E all --without-hashes -f requirements.txt -o requirements.txt && \
     pip wheel -r requirements.txt --no-cache-dir -w /wheels/ && \
     poetry build --output /wheels/

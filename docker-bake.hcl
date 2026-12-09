@@ -15,11 +15,11 @@ variable "PHP_PACKAGE_VERSION" {
 }
 
 variable "PYPI_SETUPTOOLS_VERSION" {
-  default = "==84.0.0"
+  default = ">=84.1.0"
 }
 
 variable "PYPI_SUPERVISOR_VERSION" {
-  default = "==4.3.0"
+  default = ">=4.3.0"
 }
 
 variable "PYPI_JSONSCHEMA_VERSION" {
