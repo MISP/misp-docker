@@ -90,6 +90,21 @@ The `docker-compose.yml` file allows further configuration settings:
 
 New options are added on a regular basis.
 
+#### Database selection
+
+The database engine defaults to MariaDB (`DB_ENGINE=mysql`). To start the local MariaDB service, include `mysql` in `COMPOSE_PROFILES`. To use the local PostgreSQL service instead, set:
+
+```bash
+DB_ENGINE=postgres
+COMPOSE_PROFILES=postgres
+```
+
+Include only the profile matching the selected engine, along with any other profiles such as `misp-guard`. `misp-core` waits for the selected database at startup. For an external database, set the appropriate host and credentials and omit both database profiles.
+
+MariaDB uses `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD` and `MYSQL_DATABASE`. PostgreSQL uses `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`. Both local services use the host name `db` by default.
+
+Changing the database engine does not migrate existing data.
+
 #### Environment variable behaviour
 
 Set environment variables in .env to configure settings instead of in docker-compose.yml where possible. Setting the variables in .env will allow you to pull updates from Github without issues caused by a modified docker-compose.yml file, should there be an update for it.
@@ -373,6 +388,8 @@ CUSTOM_AUTH_CUSTOM_LOGOUT=
 
 #### Breaking changes
 
+**Database service:** With PR [508](https://github.com/MISP/misp-docker/pull/508), the Compose service `db` is now named `db-mysql`, and the local database services are controlled by profiles. Existing `.env` files using the local MariaDB database must include `mysql` in `COMPOSE_PROFILES`, for example `COMPOSE_PROFILES=mysql,misp-guard`. The `db` network hostname and `mysql_data` volume remain unchanged. Update any commands or overrides that refer to the old `db` service name.
+
 With PR [430](https://github.com/MISP/misp-docker/pull/430) the NGINX server was extracted from the MISP core image into it's own image.
 This improves security and scalability of the front-facing NGINX server but leads to some changes described as follows:
 
@@ -593,18 +610,7 @@ Copy the following directories and files:
 mkdir -p $HOME/.config/misp_conf/custom/{action_mod,expansion,export_mod,import_mod}
 ```
 
-The database engine defaults to MariaDB (`DB_ENGINE=mysql`). Its container is gated by the `mysql` compose profile, so `.env` must include it in `COMPOSE_PROFILES`. To use PostgreSQL instead, set:
-
-```bash
-DB_ENGINE=postgres
-COMPOSE_PROFILES=postgres
-```
-
-Only the matching database container starts. `misp-core` waits in the entrypoint readiness check and will not start if the db is missing or external db is not configured.
-
-If you are using an externally provided database and do not need a DB service, simply remove the associated database profile from `COMPOSE_PROFILES` and no local db will be launched.
-
-For `DB_ENGINE=mysql` (default), initialize the following settings:
+Edit `misp.env`, and initialize the following MySQL settings:
 
 ```bash
 MYSQL_HOST=
@@ -612,15 +618,6 @@ MYSQL_USER=
 MYSQL_PASSWORD=
 MYSQL_ROOT_PASSWORD=
 MYSQL_DATABASE=
-```
-
-For `DB_ENGINE=postgres`, instead set:
-
-```bash
-POSTGRES_HOST=
-POSTGRES_USER=
-POSTGRES_PASSWORD=
-POSTGRES_DB=
 ```
 
 Set the Redis password:
