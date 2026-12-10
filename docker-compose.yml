@@ -88,7 +88,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "pg_isready -U $${POSTGRES_USER:-misp} -d $${POSTGRES_DB:-misp}"
+          "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER:-misp}\" -d \"$${POSTGRES_DB:-misp}\""
         ]
       interval: 2s
       timeout: 2s
@@ -343,7 +343,7 @@ services:
       # database engine: "mysql" or "postgres". Must match the database profile in COMPOSE_PROFILES.
       - "DB_ENGINE=${DB_ENGINE:-mysql}"
       # Postgres Settings
-      - "POSTGRES_HOST=${POSTGRES_HOST:-db-postgres}"
+      - "POSTGRES_HOST=${POSTGRES_HOST:-db}"
       - "POSTGRES_PORT=${POSTGRES_PORT:-5432}"
       - "POSTGRES_USER=${POSTGRES_USER:-misp}"
       - "POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-example}"

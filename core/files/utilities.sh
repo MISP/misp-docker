@@ -29,6 +29,17 @@ check_env_vars() {
 }
 
 # SQL fragments that differ between MySQL/MariaDB and PostgreSQL
+sql_string_literal() {
+    # Hex avoids SQL-mode-dependent quote and backslash escaping.
+    local hex
+    hex=$(printf '%s' "$1" | od -An -v -tx1 | tr -d ' \n')
+    if [ "${DB_ENGINE}" = "mysql" ]; then
+        printf "CONVERT(UNHEX('%s') USING utf8mb4)" "$hex"
+    else
+        printf "convert_from(decode('%s', 'hex'), 'UTF8')" "$hex"
+    fi
+}
+
 sql_epoch_now() {
     if [ "${DB_ENGINE}" = "mysql" ]; then
         echo "UNIX_TIMESTAMP()"

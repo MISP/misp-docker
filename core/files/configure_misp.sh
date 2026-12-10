@@ -493,17 +493,17 @@ init_user() {
     # Create the main user if it is not there already
     /var/www/MISP/app/Console/cake user init -q > /dev/null 2>&1
 
-    echo "UPDATE users SET email = '${ADMIN_EMAIL}' WHERE id = 1;" | ${DB_CMD}
+    printf 'UPDATE users SET email = %s WHERE id = 1;\n' "$(sql_string_literal "$ADMIN_EMAIL")" | ${DB_CMD}
 
     if [ ! -z "$ADMIN_ORG" ]; then
         echo "... setting admin org to '${ADMIN_ORG}'"
-        echo "UPDATE organisations SET name = '${ADMIN_ORG}' where id = 1;" | ${DB_CMD}
+        printf 'UPDATE organisations SET name = %s WHERE id = 1;\n' "$(sql_string_literal "$ADMIN_ORG")" | ${DB_CMD}
         /var/www/MISP/app/Console/cake Admin setSetting -q "MISP.org" "${ADMIN_ORG}"
     fi
 
     if [ ! -z "$ADMIN_ORG_UUID" ]; then
         echo "... setting admin org uuid to '${ADMIN_ORG_UUID}'"
-        echo "UPDATE organisations SET uuid = '${ADMIN_ORG_UUID}' where id = 1;" | ${DB_CMD}
+        printf 'UPDATE organisations SET uuid = %s WHERE id = 1;\n' "$(sql_string_literal "$ADMIN_ORG_UUID")" | ${DB_CMD}
     fi
 
     if [ -n "$ADMIN_KEY" ]; then
@@ -658,7 +658,7 @@ update_ca_certificates() {
 }
 
 configure_misp_guard_ca() {
-    if [[ "$COMPOSE_PROFILES" = "misp-guard" ]]; then
+    if [[ ",${COMPOSE_PROFILES}," == *",misp-guard,"* ]]; then
         echo "... configuring misp-guard CA certificate"
         # Only possible when still running as root; misp-guard's own
         # entrypoint already writes this file world-readable otherwise.

@@ -33,7 +33,7 @@ init_database() {
         RETRY=$(( RETRY - 1))
     done
     if [ $RETRY -le 0 ]; then
-        >&2 echo "... error: Could not connect to ${DB_ENGINE} database"
+        >&2 echo "... error: Could not connect to ${DB_ENGINE} database on ${DB_HOST}:${DB_PORT}"
         exit 1
     fi
 
@@ -50,8 +50,15 @@ init_database() {
         else
             SCHEMA_FILE=/var/www/MISP/INSTALL/POSTGRESQL.sql
         fi
+        if [[ ! -f "$SCHEMA_FILE" ]]; then
+            >&2 echo "... error: Database schema file not found: ${SCHEMA_FILE}"
+            exit 1
+        fi
         echo "... database has not been initialized, importing $(basename "$SCHEMA_FILE") scheme..."
-        $DB_CMD < "$SCHEMA_FILE"
+        if ! $DB_CMD < "$SCHEMA_FILE"; then
+            >&2 echo "... error: Failed to import database schema ${SCHEMA_FILE}"
+            exit 1
+        fi
     fi
 }
 

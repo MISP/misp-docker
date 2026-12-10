@@ -15,8 +15,6 @@ export POSTGRES_USER="${POSTGRES_USER:-misp}"
 export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-example}"
 export POSTGRES_DB="${POSTGRES_DB:-misp}"
 
-export PGPASSWORD="${POSTGRES_PASSWORD}"
-
 export POSTGRES_CMD="psql \
   --host=${POSTGRES_HOST} \
   --port=${POSTGRES_PORT} \
@@ -42,15 +40,18 @@ if [[ "${MYSQL_TLS}" != true ]]; then
   export MYSQL_CMD
 fi
 
-# Select the database engine used by the scripts. configure_misp.sh and utilities.sh only use DB_CMD and DB_DATABASE.
+# Select the database engine used by the scripts.
 case "${DB_ENGINE}" in
   postgres)
+    export PGPASSWORD="${POSTGRES_PASSWORD}"
     export DB_CMD="${POSTGRES_CMD}"
-    export DB_DATABASE="${POSTGRES_DB}"
+    export DB_HOST="${POSTGRES_HOST}"
+    export DB_PORT="${POSTGRES_PORT}"
     ;;
   mysql)
     export DB_CMD="${MYSQL_CMD}"
-    export DB_DATABASE="${MYSQL_DATABASE}"
+    export DB_HOST="${MYSQL_HOST}"
+    export DB_PORT="${MYSQL_PORT}"
     ;;
   *)
     echo "ERROR: DB_ENGINE must be 'postgres' or 'mysql', got '${DB_ENGINE}'" >&2
