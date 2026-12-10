@@ -56,6 +56,23 @@ safe_sed_i() {
     rm -f "$tmp"
 }
 
+# Set a single-quoted string value in database.php, escaping it first as a PHP
+# literal (\ and ') and then as a sed replacement (\, & and the / delimiter).
+set_database_config_string() {
+    local key="$1"
+    local value="$2"
+    local config_file="$3"
+    local escaped
+
+    if [[ "$value" == *$'\n'* ]]; then
+        >&2 echo "... error: database setting '${key}' must not contain a newline"
+        exit 1
+    fi
+
+    escaped=$(printf '%s' "$value" | sed -e "s/[\\\\']/\\\\&/g" -e 's/[\\/&]/\\&/g')
+    safe_sed_i "s/^\([[:space:]]*\)'${key}'\s*=>\s*'.*'/\1'${key}' => '${escaped}'/" "$config_file"
+}
+
 init_misp_data_files(){
     # Init config (shared with host)
     echo "... initialize configuration files"
@@ -124,11 +141,11 @@ EOT
     # broken on VirtioFS (Docker Desktop for Mac).
     chmod +w $MISP_APP_CONFIG_PATH/database.php
     if [ "${DB_ENGINE}" = "mysql" ]; then
-        safe_sed_i "s/^\([[:space:]]*\)'host'\s*=>\s*'.*'/\1'host' => '$MYSQL_HOST'/" $MISP_APP_CONFIG_PATH/database.php
-        safe_sed_i "s/^\([[:space:]]*\)'login'\s*=>\s*'.*'/\1'login' => '$MYSQL_USER'/" $MISP_APP_CONFIG_PATH/database.php
+        set_database_config_string host "$MYSQL_HOST" $MISP_APP_CONFIG_PATH/database.php
+        set_database_config_string login "$MYSQL_USER" $MISP_APP_CONFIG_PATH/database.php
         safe_sed_i "s/^\([[:space:]]*\)'port'\s*=>\s*[0-9]*/\1'port' => $MYSQL_PORT/" $MISP_APP_CONFIG_PATH/database.php
-        safe_sed_i "s/^\([[:space:]]*\)'password'\s*=>\s*'.*'/\1'password' => '$MYSQL_PASSWORD'/" $MISP_APP_CONFIG_PATH/database.php
-        safe_sed_i "s/^\([[:space:]]*\)'database'\s*=>\s*'.*'/\1'database' => '$MYSQL_DATABASE'/" $MISP_APP_CONFIG_PATH/database.php
+        set_database_config_string password "$MYSQL_PASSWORD" $MISP_APP_CONFIG_PATH/database.php
+        set_database_config_string database "$MYSQL_DATABASE" $MISP_APP_CONFIG_PATH/database.php
         safe_sed_i "s/^\([[:space:]]*\)'encoding'\s*=>\s*'utf8'/\1'encoding' => 'utf8mb4 COLLATE utf8mb4_unicode_ci'/" $MISP_APP_CONFIG_PATH/database.php
 
         # Enable MySQL TLS immediately, as TLS requiring hosts like AWS RDS may banlist non-TLS connecting hosts
@@ -137,11 +154,11 @@ EOT
         update_database_tls_config ssl_key "$MYSQL_TLS_KEY" "$MISP_APP_CONFIG_PATH/database.php" "$MYSQL_TLS"
     else
         safe_sed_i "s/^\([[:space:]]*\)'datasource'\s*=>\s*'.*'/\1'datasource' => 'Database\/PostgresObserverExtended'/" $MISP_APP_CONFIG_PATH/database.php
-        safe_sed_i "s/^\([[:space:]]*\)'host'\s*=>\s*'.*'/\1'host' => '$POSTGRES_HOST'/" $MISP_APP_CONFIG_PATH/database.php
-        safe_sed_i "s/^\([[:space:]]*\)'login'\s*=>\s*'.*'/\1'login' => '$POSTGRES_USER'/" $MISP_APP_CONFIG_PATH/database.php
+        set_database_config_string host "$POSTGRES_HOST" $MISP_APP_CONFIG_PATH/database.php
+        set_database_config_string login "$POSTGRES_USER" $MISP_APP_CONFIG_PATH/database.php
         safe_sed_i "s/^\([[:space:]]*\)'port'\s*=>\s*[0-9]*/\1'port' => $POSTGRES_PORT/" $MISP_APP_CONFIG_PATH/database.php
-        safe_sed_i "s/^\([[:space:]]*\)'password'\s*=>\s*'.*'/\1'password' => '$POSTGRES_PASSWORD'/" $MISP_APP_CONFIG_PATH/database.php
-        safe_sed_i "s/^\([[:space:]]*\)'database'\s*=>\s*'.*'/\1'database' => '$POSTGRES_DB'/" $MISP_APP_CONFIG_PATH/database.php
+        set_database_config_string password "$POSTGRES_PASSWORD" $MISP_APP_CONFIG_PATH/database.php
+        set_database_config_string database "$POSTGRES_DB" $MISP_APP_CONFIG_PATH/database.php
         safe_sed_i "s/^\([[:space:]]*\)'encoding'\s*=>\s*'.*'/\1'encoding' => 'utf8'/" $MISP_APP_CONFIG_PATH/database.php
         if ! grep -qE "^[[:space:]]*'schema'[[:space:]]*=>" $MISP_APP_CONFIG_PATH/database.php; then
             safe_sed_i -E "/^[[:space:]]*'database'[[:space:]]*=>/a\\        'schema' => 'public'," $MISP_APP_CONFIG_PATH/database.php
