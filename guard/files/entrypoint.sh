@@ -40,12 +40,19 @@ mitmdump \
 
 MITM_PID=$!
 
-# wait for mitmproxy CA to exist
-while [ ! -f "${HOME:-/home/guard}/.mitmproxy/mitmproxy-ca.pem" ]; do
+# wait for mitmproxy CA certificate to exist
+while [ ! -f "${HOME:-/home/guard}/.mitmproxy/mitmproxy-ca-cert.pem" ]; do
   sleep 1
 done
 
-# copy mitmproxy CA to shared volume for misp-core to use
-cp "${HOME:-/home/guard}/.mitmproxy/mitmproxy-ca.pem" /misp_guard_ca/mitmproxy-ca.pem
+# Share only the CA certificate with misp-core. mitmproxy-ca.pem also holds
+# the CA private key (mitmproxy writes it 0600 on purpose), so it must never
+# leave this container. install sets a known mode even when the target
+# already exists in the volume, where cp would keep the old mode and owner.
+install -m 0644 "${HOME:-/home/guard}/.mitmproxy/mitmproxy-ca-cert.pem" /misp_guard_ca/mitmproxy-ca-cert.pem
+
+# Earlier versions copied the key-bearing mitmproxy-ca.pem into the shared
+# volume; remove it from existing volumes.
+rm -f /misp_guard_ca/mitmproxy-ca.pem || echo "warning: could not remove stale /misp_guard_ca/mitmproxy-ca.pem (contains the CA private key), remove it manually"
 
 wait "$MITM_PID"
