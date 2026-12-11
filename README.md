@@ -12,7 +12,7 @@ Notable features:
 - NGINX is split into a separate Docker image ([see below](#breaking-changes); ref: [misp/misp-docker#430](https://github.com/MISP/misp-docker/pull/430))
 - Docker images are pushed regularly, no build required
 - Lightweight Docker images by using multiple build stages and a slim parent image
-- Rely on off the shelf Docker images for Exim4, Redis, and MariaDB
+- Rely on off the shelf Docker images for Exim4, Redis, and MariaDB (default) or PostgreSQL (selected with `DB_ENGINE` env var)
 - Scheduled tasks run updates, pushes, and pulls
 - Fix supervisord process control (processes are correctly terminated upon reload)
 - Fix schema update by making it completely offline (no user interaction required)
@@ -90,6 +90,23 @@ The `docker-compose.yml` file allows further configuration settings:
 
 New options are added on a regular basis.
 
+#### Database selection
+
+The database engine defaults to MariaDB (`DB_ENGINE=mysql`). To start the local MariaDB service, include `mysql` in `COMPOSE_PROFILES`. To use the local PostgreSQL service instead, set:
+
+```bash
+DB_ENGINE=postgres
+COMPOSE_PROFILES=postgres
+```
+
+Include only the profile matching the selected engine, along with any other profiles such as `misp-guard`. `misp-core` waits for the selected database at startup. For an external database, set the appropriate host and credentials and omit both database profiles.
+
+MariaDB uses `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD` and `MYSQL_DATABASE`. PostgreSQL uses `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`. Both local services use the host name `db` by default.
+
+Changing the database engine does not migrate existing data.
+
+If no database profile is enabled while `MYSQL_HOST`/`POSTGRES_HOST` is left at its default (`db`), no database container is started and `misp-core` never becomes healthy; its logs repeatedly show `Unknown server host 'db'` (MariaDB) or `could not translate host name "db"` (PostgreSQL). Add the matching profile to `COMPOSE_PROFILES` and run `docker compose up -d` again.
+
 #### Environment variable behaviour
 
 Set environment variables in .env to configure settings instead of in docker-compose.yml where possible. Setting the variables in .env will allow you to pull updates from Github without issues caused by a modified docker-compose.yml file, should there be an update for it.
@@ -134,7 +151,7 @@ It is disabled by default, but can be enabled using compose profiles.
 1. Enable the profile in your `.env` file:
 
 ```bash
-COMPOSE_PROFILES=misp-guard
+COMPOSE_PROFILES=mysql,misp-guard
 ```
 
 2. Ensure `misp-core` is configured to use a proxy:
@@ -372,6 +389,10 @@ CUSTOM_AUTH_CUSTOM_LOGOUT=
 - If you need to automatically run additional steps each time the container starts, create a new file `files/customize_misp.sh`, and replace the variable `${CUSTOM_PATH}` inside `docker-compose.yml` with its parent path.
 
 #### Breaking changes
+
+**Database service:** With PR [508](https://github.com/MISP/misp-docker/pull/508), the Compose service `db` is now named `db-mysql`, and the local database services are controlled by profiles. Existing `.env` files using the local MariaDB database must include `mysql` in `COMPOSE_PROFILES`, for example `COMPOSE_PROFILES=mysql,misp-guard`. The `db` network hostname and `mysql_data` volume remain unchanged. Update any commands or overrides that refer to the old `db` service name.
+
+When upgrading, stop the old `db` container before starting `db-mysql`, either with `docker compose down` before `docker compose up -d`, or with `docker compose up -d --remove-orphans`. A plain `docker compose up -d` leaves the old `db` container running as an orphan on the same `mysql_data` volume: `db-mysql` then restarts in a loop because MariaDB cannot lock its data files, while `misp-core` keeps working against the old container through the shared `db` host name, hiding the problem. If MISP does not become healthy after the upgrade and logs `Unknown server host 'db'`, `mysql` is missing from `COMPOSE_PROFILES`.
 
 With PR [430](https://github.com/MISP/misp-docker/pull/430) the NGINX server was extracted from the MISP core image into it's own image.
 This improves security and scalability of the front-facing NGINX server but leads to some changes described as follows:
