@@ -6,7 +6,7 @@ x-misp-core-volumes: &misp-core-volumes
   - "./logs/:/var/www/MISP/app/tmp/logs/:Z"
   - "./files/:/var/www/MISP/app/files/:Z"
   - "./gnupg/:/var/www/MISP/.gnupg/:Z"
-  - "misp_guard_ca:/usr/local/share/ca-certificates/misp_guard:ro,Z"
+  - "misp_guard_ca:/usr/local/share/ca-certificates/misp_guard:Z"
 
 services:
   # This is capable to relay via gmail, Amazon SES, or generic relays
