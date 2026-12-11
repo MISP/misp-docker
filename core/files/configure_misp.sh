@@ -660,12 +660,15 @@ update_ca_certificates() {
 configure_misp_guard_ca() {
     if [[ "$COMPOSE_PROFILES" = "misp-guard" ]]; then
         echo "... configuring misp-guard CA certificate"
-        # Only possible when still running as root; misp-guard's own
-        # entrypoint already writes this file world-readable otherwise.
-        if [[ "$(id -u)" -eq 0 ]]; then
-            chown www-data:www-data /usr/local/share/ca-certificates/misp_guard/mitmproxy-ca.pem
+        # misp-guard's entrypoint publishes only the CA certificate (mode
+        # 0644) into the shared volume; the CA private key stays in misp-guard.
+        local guard_ca="/usr/local/share/ca-certificates/misp_guard/mitmproxy-ca-cert.pem"
+        if [[ ! -f "$guard_ca" ]]; then
+            # misp-guard depends_on misp-core, so on a fresh install it has
+            # not started yet and the certificate does not exist yet.
+            echo "... warning: $guard_ca not found yet; restart misp-core once misp-guard is running"
         fi
-        /var/www/MISP/app/Console/cake Admin setSetting -q "MISP.ca_path" "/usr/local/share/ca-certificates/misp_guard/mitmproxy-ca.pem"
+        /var/www/MISP/app/Console/cake Admin setSetting -q "MISP.ca_path" "$guard_ca"
     fi
 }
 
