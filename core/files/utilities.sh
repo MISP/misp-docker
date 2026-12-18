@@ -4,12 +4,20 @@ sensitive_settings=(
     "MISP.redis_password"
     "Plugin.ZeroMQ_redis_password"
     "SimpleBackgroundJobs.redis_password"
+    "SimpleBackgroundJobs.supervisor_password"
     "Plugin.S3_aws_secret_key"
     "Security.encryption_key"
     "GnuPG.password"
     "Security.salt"
     "Proxy.password"
 )
+
+# With DISABLE_PRINTING_PLAINTEXT_CREDENTIALS=true, a setting's value is hidden from the log if the setting
+# is in sensitive_settings or its name ends in password, _key or salt, so a new secret is hidden as well.
+is_sensitive_setting() {
+    local setting="$1"
+    [[ " ${sensitive_settings[*]} " == *" ${setting} "* ]] || [[ "${setting,,}" =~ (password|_key|salt)$ ]]
+}
 
 # Check whether passed env variables are defined
 check_env_vars() {
@@ -65,7 +73,7 @@ enforce_env_settings() {
         local command_args="$(jq -r '."'"$setting"'"["command_args"] // ""' <<< $settings_json)"
         local blank_protection="$(jq -r '."'"$setting"'"["blank_protection"] // false' <<< $settings_json)"
         local print_value="$default_value"
-        if [[ "$DISABLE_PRINTING_PLAINTEXT_CREDENTIALS" == "true" ]] && [[ " ${sensitive_settings[@]} " =~ " ${setting} " ]]; then
+        if [[ "$DISABLE_PRINTING_PLAINTEXT_CREDENTIALS" == "true" ]] && is_sensitive_setting "$setting"; then
             print_value='<hidden>'
         fi
 
@@ -86,7 +94,7 @@ set_safe_default() {
 
     if ! setting_is_set_alt "$setting"; then
         local print_value="$default_value"
-        if [[ "$DISABLE_PRINTING_PLAINTEXT_CREDENTIALS" == "true" ]] && [[ " ${sensitive_settings[@]} " =~ " ${setting} " ]]; then
+        if [[ "$DISABLE_PRINTING_PLAINTEXT_CREDENTIALS" == "true" ]] && is_sensitive_setting "$setting"; then
             print_value='<hidden>'
         fi
         echo "Updating unset $description setting '$setting' to '$print_value'..."
