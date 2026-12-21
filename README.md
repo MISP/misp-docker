@@ -99,6 +99,8 @@ DB_ENGINE=postgres
 COMPOSE_PROFILES=postgres
 ```
 
+On the first PostgreSQL startup, database initialization and MISP schema setup can take longer than the `misp-core` health check start period, causing `misp-core` to fail to start within that window. Docker may leave `misp-nginx` in `Created`. Monitor `misp-core` logs until initialization is complete and the PHP web server is up, then recreate the containers with `docker compose up -d`. The containers should then complete bootup within the core container's health check start period.
+
 Include only the profile matching the selected engine, along with any other profiles such as `misp-guard`. `misp-core` waits for the selected database at startup. For an external database, set the appropriate host and credentials and omit both database profiles.
 
 MariaDB uses `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD` and `MYSQL_DATABASE`. PostgreSQL uses `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`. Both local services use the host name `db` by default.
