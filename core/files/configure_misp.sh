@@ -286,6 +286,23 @@ set_up_ldap() {
        }
     }" > /dev/null
 
+    # Optional, so only written when set: a value configured in config.php by
+    # other means is left alone. Names the server variable holding the address
+    # LdapAuth header authentication checks against its trusted proxies; with
+    # NGINX_X_FORWARDED_FOR=true that is REALIP_REMOTE_ADDR, as REMOTE_ADDR
+    # then holds the client's address.
+    if [[ -n "$LDAPAUTH_LDAPHEADERAUTHPROXYADDRVARIABLE" ]]; then
+        if [[ ! "$LDAPAUTH_LDAPHEADERAUTHPROXYADDRVARIABLE" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+            echo "LDAPAUTH_LDAPHEADERAUTHPROXYADDRVARIABLE must be a server variable name, e.g. REALIP_REMOTE_ADDR" >&2
+            exit 1
+        fi
+        php /var/www/MISP/tests/modify_config.php modify "{
+            \"LdapAuth\": {
+              \"ldapHeaderAuthProxyAddrVariable\": \"${LDAPAUTH_LDAPHEADERAUTHPROXYADDRVARIABLE}\"
+            }
+        }" > /dev/null
+    fi
+
     # Configure LdapAuth in MISP
     php /var/www/MISP/tests/modify_config.php modify "{
             \"Security\": {
