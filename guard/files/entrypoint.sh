@@ -40,12 +40,25 @@ mitmdump \
 
 MITM_PID=$!
 
-# wait for mitmproxy CA to exist
-while [ ! -f "${HOME:-/home/guard}/.mitmproxy/mitmproxy-ca.pem" ]; do
+# wait for mitmproxy CA certificate to exist
+while [ ! -f "${HOME:-/home/guard}/.mitmproxy/mitmproxy-ca-cert.pem" ]; do
   sleep 1
 done
 
-# copy mitmproxy CA to shared volume for misp-core to use
-cp "${HOME:-/home/guard}/.mitmproxy/mitmproxy-ca.pem" /misp_guard_ca/mitmproxy-ca.pem
+# Share only the CA certificate with misp-core. mitmproxy-ca.pem also holds
+# the CA private key (mitmproxy writes it 0600 on purpose), so it must never
+# leave this container. install sets a known mode even when the target
+# already exists in the volume, where cp would keep the old mode and owner.
+# A failure here must not take the proxy down (set -e would): without the
+# certificate only misp-core's TLS verification through misp-guard fails,
+# while every other proxied request keeps working.
+if ! install -m 0644 "${HOME:-/home/guard}/.mitmproxy/mitmproxy-ca-cert.pem" /misp_guard_ca/mitmproxy-ca-cert.pem; then
+  echo "ERROR: could not publish the misp-guard CA certificate to /misp_guard_ca (uid $(id -u), volume owner $(stat -c '%u:%g' /misp_guard_ca))." >&2
+  echo "ERROR: misp-core will not trust TLS connections through misp-guard. Run 'docker compose up -d' so misp-core-init fixes the volume ownership, or remove the misp_guard_ca volume and start again." >&2
+fi
+
+# Earlier versions copied the key-bearing mitmproxy-ca.pem into the shared
+# volume; remove it from existing volumes.
+rm -f /misp_guard_ca/mitmproxy-ca.pem || echo "warning: could not remove stale /misp_guard_ca/mitmproxy-ca.pem (contains the CA private key), remove it manually"
 
 wait "$MITM_PID"

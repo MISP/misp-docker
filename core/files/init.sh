@@ -37,6 +37,25 @@ for path in "${TARGETS[@]}"; do
     chmod -R g+rwX "$path" || echo "init: chmod on $path failed (continuing best-effort)"
 done
 
+# misp-guard's CA volume (named volume, shared with misp-guard). misp-guard
+# runs as a fixed non-root user (1001, member of group 0) and publishes its
+# CA certificate here, but volumes created by misp-guard images from before
+# it went rootless (#432) are owned by root, which makes misp-guard's
+# entrypoint unable to write the certificate. Hand the volume to misp-guard
+# (1001:0, group-writable for arbitrary-UID group-0 runtimes) when it's
+# still root-owned. misp-core only ever reads the certificate.
+GUARD_CA_DIR=/usr/local/share/ca-certificates/misp_guard
+if [ -d "$GUARD_CA_DIR" ]; then
+    owner="$(stat -c '%u' "$GUARD_CA_DIR")"
+    if [ "$owner" = "0" ]; then
+        echo "init: fixing ownership of $GUARD_CA_DIR (was root-owned)"
+        chown -R 1001:0 "$GUARD_CA_DIR" || echo "init: chown on $GUARD_CA_DIR failed (continuing best-effort)"
+        chmod -R g+rwX "$GUARD_CA_DIR" && chmod g+s "$GUARD_CA_DIR" || echo "init: chmod on $GUARD_CA_DIR failed (continuing best-effort)"
+    else
+        echo "init: $GUARD_CA_DIR not root-owned, skipping"
+    fi
+fi
+
 # Best-effort: a failed chown/chmod above is logged but never fails this
 # script, since misp-core depends on it via service_completed_successfully
 # and a hard failure here would block the whole stack from starting even

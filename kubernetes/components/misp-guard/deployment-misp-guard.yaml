@@ -97,6 +97,6 @@ spec:
             items:
               - key: misp-guard-config.json
                 path: misp-guard-config.json
-        # TODO: replace with a shared volume to distribute the mitmproxy CA to misp-core (same purpose as the misp_guard_ca compose volume)
+        # TODO: replace with a shared volume to distribute the mitmproxy CA certificate (mitmproxy-ca-cert.pem only, never the key-bearing mitmproxy-ca.pem) to misp-core (same purpose as the misp_guard_ca compose volume)
         - name: misp-guard-ca
           emptyDir: {}
