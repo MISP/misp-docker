@@ -320,12 +320,25 @@ AAD_PROVIDER="https://login.microsoftonline.com/"
 AAD_PROVIDER_USER="https://graph.microsoft.com/"
 # Entra attribute used for login matching; valid values are "userPrincipalName" or "mail"
 AAD_AUTH_PROPERTY_NAME="userPrincipalName"
-# Entra group names mapped to MISP roles
+# Entra groups mapped to MISP roles, by name or object ID
 AAD_MISP_USER="Misp Users"
 AAD_MISP_ORGADMIN="Misp Org Admins"
 AAD_MISP_SITEADMIN="Misp Site Admins"
 AAD_CHECK_GROUPS=false
+# Set the MISP role from the Entra group on every login
+AAD_UPDATE_USER_ROLE=false
+# MISP role IDs assigned when AAD_UPDATE_USER_ROLE=true
+AAD_MISP_USER_ROLE_ID=3
+AAD_MISP_ORGADMIN_ROLE_ID=2
+AAD_MISP_SITEADMIN_ROLE_ID=1
 ```
+
+With `AAD_CHECK_GROUPS=true`, MISP versions that support `AAD_UPDATE_USER_ROLE` compare the MISP role with the Entra group on every AAD login:
+
+- `AAD_UPDATE_USER_ROLE=false` (default): the login is **rejected** if the permission level of the role does not match the group. Check the roles of your existing users, site admins first, before upgrading.
+- `AAD_UPDATE_USER_ROLE=true`: the user always gets the role ID configured for their group, overwriting roles assigned manually in MISP. `AAD_MISP_USER`, `AAD_MISP_ORGADMIN` and `AAD_MISP_SITEADMIN` must then be Entra group **object IDs**, otherwise all AAD logins are rejected.
+
+Older MISP versions ignore these settings.
 
 > Unlike OIDC/LDAP, AAD currently has no per-plugin auth toggle. For AAD only login combine the above with `AUTH_ENFORCED=true` (see above).
 

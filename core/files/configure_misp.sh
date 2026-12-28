@@ -330,7 +330,11 @@ set_up_aad() {
             \"misp_user\": \"${AAD_MISP_USER}\",
             \"misp_orgadmin\": \"${AAD_MISP_ORGADMIN}\",
             \"misp_siteadmin\": \"${AAD_MISP_SITEADMIN}\",
-            \"check_ad_groups\": ${AAD_CHECK_GROUPS}
+            \"check_ad_groups\": ${AAD_CHECK_GROUPS},
+            \"update_user_role\": ${AAD_UPDATE_USER_ROLE:-false},
+            \"misp_user_role_id\": ${AAD_MISP_USER_ROLE_ID:-3},
+            \"misp_orgadmin_role_id\": ${AAD_MISP_ORGADMIN_ROLE_ID:-2},
+            \"misp_siteadmin_role_id\": ${AAD_MISP_SITEADMIN_ROLE_ID:-1}
         }
     }" > /dev/null
 
