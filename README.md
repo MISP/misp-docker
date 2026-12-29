@@ -12,7 +12,7 @@ Notable features:
 - NGINX is split into a separate Docker image ([see below](#breaking-changes); ref: [misp/misp-docker#430](https://github.com/MISP/misp-docker/pull/430))
 - Docker images are pushed regularly, no build required
 - Lightweight Docker images by using multiple build stages and a slim parent image
-- Rely on off the shelf Docker images for Exim4, Redis, and MariaDB
+- Rely on off the shelf Docker images for Exim4, Redis, and MariaDB (default) or PostgreSQL (selected with `DB_ENGINE` env var)
 - Scheduled tasks run updates, pushes, and pulls
 - Fix supervisord process control (processes are correctly terminated upon reload)
 - Fix schema update by making it completely offline (no user interaction required)
@@ -25,7 +25,7 @@ Notable features:
 - Add automatic configuration of syncservers (see `configure_misp.sh`)
 - Add automatic configuration of authentication keys (see `configure_misp.sh`)
 - Add direct push of docker images to GitHub Packages
-- Consolidated `docker-compose.yml` file
+- One Compose stack with a selectable database engine
 - Workaround VirtioFS bug when running Docker Desktop for Mac
 - stunnel service for TLS wrapping of plaintext services, such as Redis
 - ... and many others
@@ -89,6 +89,38 @@ The `docker-compose.yml` file allows further configuration settings:
 ```
 
 New options are added on a regular basis.
+
+#### Database selection
+
+Both engines use the Compose service `db`. Existing MariaDB installations keep their `mysql_data` volume and `MYSQL_*` settings without changing `.env`. No database profile is required, including when using `COMPOSE_PROFILES=misp-guard`.
+
+The default is MariaDB (`DB_ENGINE=mysql`). To use PostgreSQL instead, set this in `.env`:
+
+```bash
+DB_ENGINE=postgres
+```
+
+MariaDB uses `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD` and `MYSQL_DATABASE`. PostgreSQL uses `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`. Both default to host `db`. `misp-core` waits for the bundled database to become healthy.
+
+PostgreSQL uses a separate `postgres_data` volume. Changing engines does **not** migrate data. Back up your database and `configs` directory before switching.
+
+On first startup with PostgreSQL, MISP schema setup may exceed the `misp-core` health check start period. If `misp-nginx` remains in `Created`, wait until `misp-core` is healthy, then run `docker compose up -d` again to start NGINX.
+
+##### External database
+
+**Note:** We recommend Docker Compose **2.24.4+** for this override. It uses `!reset` to remove the bundled `db` service and its health dependency. Bundled databases do not require `!reset`.
+
+Set the engine, external host and credentials in `.env`, then add the following to `docker-compose.override.yml`:
+
+```yaml
+services:
+  db: !reset null
+  misp-core:
+    depends_on:
+      db: !reset null
+```
+
+Check that `docker compose config --services` omits `db` before starting the stack.
 
 #### Environment variable behaviour
 
@@ -509,7 +541,7 @@ misp-core:
 
 ## Database Management
 
-It is possible to backup and restore the underlying database using volume archiving.
+The backup and restore examples below assume MariaDB (`mysql_data`) and a Compose project named `misp-docker`. PostgreSQL uses a separate `postgres_data` volume.
 The process is _NOT_ battle-tested, so it is _NOT_ to be followed uncritically.
 
 ### Backup

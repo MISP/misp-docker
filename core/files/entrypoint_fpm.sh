@@ -8,17 +8,21 @@ term_proc() {
 
 trap term_proc SIGTERM
 
-init_mysql() {
-    # Test when MySQL is ready....
+init_database() {
+    # Test when the database is ready....
     # wait for Database come ready
     isDBup () {
-        echo "SHOW STATUS" | $MYSQL_CMD 1>/dev/null
+        echo "SELECT 1;" | $DB_CMD 1>/dev/null
         echo $?
     }
 
     isDBinitDone () {
         # Table attributes has existed since at least v2.1
-        echo "DESCRIBE attributes" | $MYSQL_CMD 1>/dev/null
+        if [ "${DB_ENGINE}" = "mysql" ]; then
+            echo "DESCRIBE attributes" | $DB_CMD 1>/dev/null
+        else
+            [[ "$(echo "SELECT to_regclass('attributes') IS NOT NULL;" | $DB_CMD)" == "t" ]]
+        fi
         echo $?
     }
 
@@ -29,7 +33,7 @@ init_mysql() {
         RETRY=$(( RETRY - 1))
     done
     if [ $RETRY -le 0 ]; then
-        >&2 echo "... error: Could not connect to Database on $MYSQL_HOST:$MYSQL_PORT"
+        >&2 echo "... error: Could not connect to ${DB_ENGINE} database on ${DB_HOST}:${DB_PORT}"
         exit 1
     fi
 
@@ -37,14 +41,24 @@ init_mysql() {
         echo "... database has already been initialized"
         export DB_ALREADY_INITIALISED=true
     else
-        echo "... database has not been initialized, importing MySQL scheme..."        
-        if [[ -f /var/www/MISP/INSTALL/MARIADB.sql ]] && echo "SELECT VERSION()" | $MYSQL_CMD | grep -qi mariadb; then
-            SCHEMA_FILE=/var/www/MISP/INSTALL/MARIADB.sql
+        if [ "${DB_ENGINE}" = "mysql" ]; then
+            if [[ -f /var/www/MISP/INSTALL/MARIADB.sql ]] && echo "SELECT VERSION()" | $DB_CMD | grep -qi mariadb; then
+                SCHEMA_FILE=/var/www/MISP/INSTALL/MARIADB.sql
+            else
+                SCHEMA_FILE=/var/www/MISP/INSTALL/MYSQL.sql
+            fi
         else
-            SCHEMA_FILE=/var/www/MISP/INSTALL/MYSQL.sql
+            SCHEMA_FILE=/var/www/MISP/INSTALL/POSTGRESQL.sql
+        fi
+        if [[ ! -f "$SCHEMA_FILE" ]]; then
+            >&2 echo "... error: Database schema file not found: ${SCHEMA_FILE}"
+            exit 1
         fi
         echo "... database has not been initialized, importing $(basename "$SCHEMA_FILE") scheme..."
-        $MYSQL_CMD < "$SCHEMA_FILE"
+        if ! $DB_CMD < "$SCHEMA_FILE"; then
+            >&2 echo "... error: Failed to import database schema ${SCHEMA_FILE}"
+            exit 1
+        fi
     fi
 }
 
@@ -187,9 +201,9 @@ fi
 
 echo "INIT | Loading environment and functions"
 
-# Initialize MySQL
-echo "INIT | Initialize MySQL ..."
-init_mysql
+# Initialize the database
+echo "INIT | Initialize ${DB_ENGINE} ..."
+init_database
 
 echo "INIT | Change PHP values ..."
 change_php_vars

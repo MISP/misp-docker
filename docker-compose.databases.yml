@@ -1,0 +1,54 @@
+services:
+  db-mysql:
+    # We use MariaDB because it supports ARM and has the expected collations
+    image: ${REGISTRY_MIRROR_URL:-}ghcr.io/mariadb/mariadb:10.11
+    restart: always
+    environment:
+      - "MYSQL_USER=${MYSQL_USER:-misp}"
+      - "MYSQL_PASSWORD=${MYSQL_PASSWORD:-example}"
+      - "MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD:-password}"
+      - "MYSQL_DATABASE=${MYSQL_DATABASE:-misp}"
+      - "TZ=${TZ:-UTC}"
+    command: "\
+      --innodb-buffer-pool-size=${INNODB_BUFFER_POOL_SIZE:-2048M} \
+      --innodb-change-buffering=${INNODB_CHANGE_BUFFERING:-none} \
+      --innodb-io-capacity=${INNODB_IO_CAPACITY:-1000} \
+      --innodb-io-capacity-max=${INNODB_IO_CAPACITY_MAX:-2000} \
+      --innodb-log-file-size=${INNODB_LOG_FILE_SIZE:-600M} \
+      --innodb-read-io-threads=${INNODB_READ_IO_THREADS:-16} \
+      --innodb-stats-persistent=${INNODB_STATS_PERSISTENT:-ON} \
+      --innodb-write-io-threads=${INNODB_WRITE_IO_THREADS:-4}"
+    volumes:
+      - mysql_data:/var/lib/mysql:Z
+    cap_add:
+      - SYS_NICE # CAP_SYS_NICE Prevent runaway mysql log
+    healthcheck:
+      test: mysqladmin --user=$$MYSQL_USER --password=$$MYSQL_PASSWORD status
+      interval: 2s
+      timeout: 1s
+      retries: 3
+      start_period: 30s
+      start_interval: 5s
+
+  db-postgres:
+    image: ${REGISTRY_MIRROR_URL:-}postgres:16
+    restart: always
+    environment:
+      - "POSTGRES_USER=${POSTGRES_USER:-misp}"
+      - "POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-example}"
+      - "POSTGRES_DB=${POSTGRES_DB:-misp}"
+      - "PGDATA=/var/lib/postgresql/data/pgdata"
+      - "TZ=${TZ:-UTC}"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data:Z
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER:-misp}\" -d \"$${POSTGRES_DB:-misp}\""
+        ]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+      start_period: 30s
+      start_interval: 5s
