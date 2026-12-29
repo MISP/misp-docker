@@ -38,6 +38,20 @@ jobs:
       - name: Validate Docker Compose configuration
         run: docker compose -f docker-compose.yml config -q
 
+      - name: Check database selection and legacy Compose settings
+        if: matrix.target == 'misp-core'
+        shell: bash
+        run: |
+          docker compose config --format json misp-core | jq -e '
+            .services["misp-core"].depends_on.db.condition == "service_healthy" and
+            .services["misp-core"].environment.DB_ENGINE == "mysql" and
+            .services.db.volumes[0].source == "mysql_data"'
+          COMPOSE_PROFILES=misp-guard docker compose config --format json | jq -e '
+            .services | has("db") and has("misp-guard")'
+          DB_ENGINE=postgres docker compose config --format json misp-core | jq -e '
+            .services["misp-core"].environment.DB_ENGINE == "postgres" and
+            .services.db.volumes[0].source == "postgres_data"'
+
       - name: Build
         uses: docker/bake-action@v7
         env:
