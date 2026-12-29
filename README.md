@@ -108,7 +108,9 @@ On first startup with PostgreSQL, MISP schema setup may exceed the `misp-core` h
 
 ##### External database
 
-Set the engine, external host and credentials in `.env`. To skip the bundled database and its health dependency, add the following to `docker-compose.override.yml` using Docker Compose with `!reset` support:
+**Note:** We recommend Docker Compose **2.24.4+** for this override. It uses `!reset` to remove the bundled `db` service and its health dependency. Bundled databases do not require `!reset`.
+
+Set the engine, external host and credentials in `.env`, then add the following to `docker-compose.override.yml`:
 
 ```yaml
 services:
