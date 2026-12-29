@@ -92,7 +92,7 @@ New options are added on a regular basis.
 
 #### Database selection
 
-Keep `docker-compose.databases.yml` alongside `docker-compose.yml`. Compose uses it to select one `db` service. Existing MariaDB installations keep their `db` service, `mysql_data` volume and `MYSQL_*` settings without changing `.env`. No database profile is required, including when using `COMPOSE_PROFILES=misp-guard`.
+Both engines use the Compose service `db`. Existing MariaDB installations keep their `mysql_data` volume and `MYSQL_*` settings without changing `.env`. No database profile is required, including when using `COMPOSE_PROFILES=misp-guard`.
 
 The default is MariaDB (`DB_ENGINE=mysql`). To use PostgreSQL instead, set this in `.env`:
 
@@ -104,9 +104,7 @@ MariaDB uses `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD` and `MYS
 
 PostgreSQL uses a separate `postgres_data` volume. Changing engines does **not** migrate data. Back up your database and `configs` directory before switching.
 
-If you tested the profile-based version with `db-mysql` or `db-postgres`, run `docker compose down` **before** switching branches, without `-v`, to prevent two containers from using the same data volume. Remove `mysql` or `postgres` from `COMPOSE_PROFILES`, keeping any other profiles.
-
-On the first PostgreSQL startup, database initialization and MISP schema setup can take longer than the `misp-core` health check start period, causing `misp-core` to fail to start within that window. Docker may leave `misp-nginx` in `Created`. Monitor `misp-core` logs until initialization is complete and the PHP web server is up, then recreate the containers with `docker compose up -d`. The containers should then complete bootup within the core container's health check start period.
+On first startup with PostgreSQL, MISP schema setup may exceed the `misp-core` health check start period. If `misp-nginx` remains in `Created`, wait until `misp-core` is healthy, then run `docker compose up -d` again to start NGINX.
 
 ##### External database
 
@@ -541,7 +539,7 @@ misp-core:
 
 ## Database Management
 
-It is possible to backup and restore the underlying database using volume archiving.
+The backup and restore examples below assume MariaDB (`mysql_data`) and a Compose project named `misp-docker`. PostgreSQL uses a separate `postgres_data` volume.
 The process is _NOT_ battle-tested, so it is _NOT_ to be followed uncritically.
 
 ### Backup
