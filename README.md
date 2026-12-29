@@ -340,6 +340,15 @@ With `AAD_CHECK_GROUPS=true`, MISP versions that support `AAD_UPDATE_USER_ROLE` 
 
 Older MISP versions ignore these settings.
 
+Set `AAD_TENANT_ID` to the ID of your own tenant unless users of several tenants have to log in. With `common`, `organizations` or `consumers`, MISP versions that support `AAD_ALLOWED_TENANTS` **reject** all AAD logins until it is set. It is a JSON object with the tenant IDs that may log in, and the email domains each of them may log in:
+
+```bash
+AAD_TENANT_ID="organizations"
+AAD_ALLOWED_TENANTS='{"11111111-2222-3333-4444-555555555555": ["example.com", "example.org"], "66666666-7777-8888-9999-000000000000": ["partner.example"]}'
+```
+
+Only assign a domain to the tenant of the organisation that owns it. Older MISP versions ignore this setting and accept accounts of any tenant, so do not use a multi-tenant value with them. If the variable is not set, a value added manually to `config.php` is kept.
+
 > Unlike OIDC/LDAP, AAD currently has no per-plugin auth toggle. For AAD only login combine the above with `AUTH_ENFORCED=true` (see above).
 
 #### CustomAuth

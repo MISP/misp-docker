@@ -338,6 +338,13 @@ set_up_aad() {
         }
     }" > /dev/null
 
+    if [[ -n "$AAD_ALLOWED_TENANTS" ]]; then
+        # Arrays are merged, so clear the setting first or removed tenants would stay allowed
+        php /var/www/MISP/tests/modify_config.php modify '{"AadAuth": {"allowed_tenants": null}}' > /dev/null
+        php /var/www/MISP/tests/modify_config.php modify "{\"AadAuth\": {\"allowed_tenants\": ${AAD_ALLOWED_TENANTS}}}" > /dev/null ||
+            echo "... AAD_ALLOWED_TENANTS could not be applied, no tenants are allowed"
+    fi
+
     # Disable self-management, username change, and password change to prevent users from circumventing AAD login flow
     # Recommended per https://github.com/MISP/MISP/blob/2.4/app/Plugin/AadAuth/README.md
     /var/www/MISP/app/Console/cake Admin setSetting -q "MISP.disableUserSelfManagement" true
