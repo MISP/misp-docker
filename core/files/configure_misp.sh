@@ -330,9 +330,20 @@ set_up_aad() {
             \"misp_user\": \"${AAD_MISP_USER}\",
             \"misp_orgadmin\": \"${AAD_MISP_ORGADMIN}\",
             \"misp_siteadmin\": \"${AAD_MISP_SITEADMIN}\",
-            \"check_ad_groups\": ${AAD_CHECK_GROUPS}
+            \"check_ad_groups\": ${AAD_CHECK_GROUPS},
+            \"update_user_role\": ${AAD_UPDATE_USER_ROLE:-false},
+            \"misp_user_role_id\": ${AAD_MISP_USER_ROLE_ID:-3},
+            \"misp_orgadmin_role_id\": ${AAD_MISP_ORGADMIN_ROLE_ID:-2},
+            \"misp_siteadmin_role_id\": ${AAD_MISP_SITEADMIN_ROLE_ID:-1}
         }
     }" > /dev/null
+
+    if [[ -n "$AAD_ALLOWED_TENANTS" ]]; then
+        # Arrays are merged, so clear the setting first or removed tenants would stay allowed
+        php /var/www/MISP/tests/modify_config.php modify '{"AadAuth": {"allowed_tenants": null}}' > /dev/null
+        php /var/www/MISP/tests/modify_config.php modify "{\"AadAuth\": {\"allowed_tenants\": ${AAD_ALLOWED_TENANTS}}}" > /dev/null ||
+            echo "... AAD_ALLOWED_TENANTS could not be applied, no tenants are allowed"
+    fi
 
     # Disable self-management, username change, and password change to prevent users from circumventing AAD login flow
     # Recommended per https://github.com/MISP/MISP/blob/2.4/app/Plugin/AadAuth/README.md
